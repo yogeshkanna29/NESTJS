@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        BigInt   @id @default(autoincrement())
+  email     String   @unique
+  name      String
+  role      String?
+  createdAt DateTime @default(now())
+}
+
+model email_queue {
+  id         Int       @id @default(autoincrement())
+  user_id    Int?
+  to_email   String
+  subject    String?
+  body       String?
+  status     String?   @default("pending")
+  retries    Int?      @default(0)
+  created_at DateTime? @default(now()) @db.Timestamp(6)
+  sent_at    DateTime? @db.Timestamp(6)
+  error      String?
+}
+
+model notification_recipients {
+  id              BigInt        @id @default(autoincrement())
+  notification_id BigInt
+  user_id         BigInt
+  is_read         Boolean?      @default(false)
+  delivered_at    DateTime?     @db.Timestamp(6)
+  read_at         DateTime?     @db.Timestamp(6)
+  channel         String        @db.VarChar(20)
+  status          String?       @default("pending") @db.VarChar(20)
+  created_at      DateTime?     @default(now()) @db.Timestamp(6)
+  notifications   notifications @relation(fields: [notification_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_notification")
+  users           users         @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_user")
+}
+
+model notifications {
+  id                      BigInt                    @id @default(autoincrement())
+  type                    String                    @db.VarChar(100)
+  title                   String
+  message                 String
+  data                    Json?
+  created_at              DateTime?                 @default(now()) @db.Timestamp(6)
+  notification_recipients notification_recipients[]
+}
+
+model users {
+  id                      BigInt                    @id @default(autoincrement())
+  email                   String                    @unique @db.VarChar(255)
+  name                    String                    @db.VarChar(255)
+  role                    String?                   @db.VarChar(100)
+  created_at              DateTime?                 @default(now()) @db.Timestamp(6)
+  password                String?
+  updated_at              DateTime?                 @db.Timestamp(6)
+  notification_recipients notification_recipients[]
+}
