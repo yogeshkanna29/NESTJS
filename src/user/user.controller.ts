@@ -9,82 +9,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { UserService } from './user.service';
-import * as bcrypt from 'bcryptjs';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { Request } from '@nestjs/common';
 
 @Controller('users')
 export class UserController {
   constructor(private readonly userService: UserService) {}
-
-  @Post('register')
-  async registerUser(
-    @Body() body: { name: string; email: string; password: string },
-  ) {
-    try {
-      const hashedPassword = await bcrypt.hash(body.password, 10);
-
-      const user = await this.userService.createUser({
-        password: hashedPassword,
-        name: body.name || 'NA',
-        email: body.email || 'NA',
-      });
-
-      return {
-        success: true,
-        message: 'User registered successfully',
-        data: user,
-      };
-    } catch (error: unknown) {
-      return {
-        success: false,
-        message: 'Registration failed',
-        error: (error as Error).message,
-      };
-    }
-  }
-
-  @Post('login')
-  async loginUser(@Body() body: { email: string; password: string }) {
-    try {
-      const user = await this.userService.getUserByEmail(body.email);
-
-      if (!user) {
-        return {
-          success: false,
-          message: 'User not found',
-        };
-      }
-
-      const isPasswordValid = await bcrypt.compare(
-        body.password,
-        user.password as string,
-      );
-
-      if (!isPasswordValid) {
-        return {
-          success: false,
-          message: 'Invalid credentials',
-        };
-      }
-
-      return {
-        success: true,
-        message: 'Login successful',
-        data: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-        },
-      };
-    } catch (error: unknown) {
-      return {
-        success: false,
-        message: 'Login failed',
-        error: (error as Error).message,
-      };
-    }
-  }
 
   @Get('get')
   getUsers() {
@@ -117,12 +47,12 @@ export class UserController {
 
   @Put('update/:id')
   updateUser(@Param('id') id: string, @Body() body: any) {
-    return this.userService.updateUser(Number(id), body);
+    return this.userService.updateUser(BigInt(id), body);
   }
 
   @Delete('delete/:id')
   deleteUser(@Param('id') id: string) {
-    return this.userService.deleteUser(Number(id));
+    return this.userService.deleteUser(BigInt(id));
   }
 
   @Get('email-queue')
@@ -133,5 +63,20 @@ export class UserController {
   @Post('email-queue')
   sendEmail() {
     return this.userService.createEmailQueue();
+  }
+
+  @Get('getEntireDatabase')
+  getAllUsers() {
+    return this.userService.getEntireDatabase();
+  }
+
+  @Get('getAllTableNames')
+  getAllTableNames() {
+    return this.userService.getAllTables();
+  }
+
+  @Get('getTableData/:tableName')
+  getTableData(@Param('tableName') tableName: string) {
+    return this.userService.getTableData(tableName);
   }
 }

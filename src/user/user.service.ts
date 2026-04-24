@@ -43,14 +43,14 @@ export class UserService {
     return user;
   }
 
-  async updateUser(id: number, data: Prisma.usersUpdateInput): Promise<users> {
+  async updateUser(id: bigint, data: Prisma.usersUpdateInput): Promise<users> {
     return this.prisma.users.update({
       where: { id },
       data,
     });
   }
 
-  async deleteUser(id: number): Promise<users> {
+  async deleteUser(id: bigint): Promise<users> {
     return this.prisma.users.delete({
       where: { id },
     });
@@ -75,5 +75,107 @@ export class UserService {
     };
 
     return this.prisma.email_queue.create({ data });
+  }
+
+  async getEntireDatabase() {
+    const tablesResult = await this.prisma.$queryRaw<
+      Array<{ tablename: string }>
+    >`SELECT tablename FROM pg_tables WHERE schemaname = 'public'`;
+
+    const dbData: Record<string, unknown[]> = {};
+
+    for (const { tablename } of tablesResult) {
+      dbData[tablename] = await this.prisma.$queryRawUnsafe<unknown[]>(
+        `SELECT * FROM "${tablename}"`,
+      );
+    }
+
+    return {
+      success: true,
+      data: dbData,
+    };
+  }
+
+  async getAllTables() {
+    const tables = await this.prisma.$queryRaw<
+      Array<{ tablename: string }>
+    >`SELECT tablename FROM pg_tables WHERE schemaname = 'public'`;
+
+    return {
+      success: true,
+      data: tables.map((t) => t.tablename),
+    };
+  }
+
+  async getTableDetails(tableName: string) {
+    // Validate table
+    const tables = await this.prisma.$queryRaw<
+      Array<{ tablename: string }>
+    >`SELECT tablename FROM pg_tables WHERE schemaname = 'public'`;
+
+    if (!tables.map((t) => t.tablename).includes(tableName)) {
+      throw new Error('Invalid table name');
+    }
+
+    // Get columns
+    const columns = await this.prisma.$queryRaw<
+      Array<{ column_name: string; data_type: string }>
+    >`
+    SELECT column_name, data_type
+    FROM information_schema.columns
+    WHERE table_name = ${tableName}
+  `;
+
+    // Get data
+    const data = await this.prisma.$queryRawUnsafe(
+      `SELECT * FROM "${tableName}"`,
+    );
+
+    return {
+      success: true,
+      table: tableName,
+      columns,
+      data,
+    };
+  }
+
+  async getTableData(tableName: string) {
+    // Step 1: validate table exists
+    const tables = await this.prisma.$queryRaw<
+      Array<{ tablename: string }>
+    >`SELECT tablename FROM pg_tables WHERE schemaname = 'public'`;
+
+    const validTables = tables.map((t) => t.tablename);
+
+    if (!validTables.includes(tableName)) {
+      throw new Error('Invalid table name');
+    }
+
+    // Step 2: fetch data
+    const data = await this.prisma.$queryRawUnsafe(
+      `SELECT * FROM "${tableName}"`,
+    );
+
+    return {
+      success: true,
+      table: tableName,
+      data,
+    };
+  }
+
+  async getTableColumns(tableName: string) {
+    const columns = await this.prisma.$queryRaw<
+      Array<{ column_name: string; data_type: string }>
+    >`
+    SELECT column_name, data_type
+    FROM information_schema.columns
+    WHERE table_name = ${tableName}
+  `;
+
+    return {
+      success: true,
+      table: tableName,
+      columns,
+    };
   }
 }

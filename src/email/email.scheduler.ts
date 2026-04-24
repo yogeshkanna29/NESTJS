@@ -14,7 +14,7 @@ export class EmailScheduler {
     private readonly emailQueue: EmailQueue,
   ) {}
 
-  @Cron(CronExpression.EVERY_10_SECONDS)
+  @Cron(CronExpression.EVERY_12_HOURS)
   async processPendingManualTriggers() {
     const emails = await this.prisma.email_queue.findMany({
       where: {
