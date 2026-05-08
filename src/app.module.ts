@@ -23,7 +23,6 @@ import { ScheduleModule } from '@nestjs/schedule';
         port: Number(process.env.REDIS_PORT),
       },
     }),
-
     EmailModule,
     PrismaModule,
     UserModule,
