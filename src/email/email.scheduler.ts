@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression, Interval, Timeout } from '@nestjs/schedule';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { EmailQueue } from './email.queue';
 import { EMAIL_STATUS } from './email.types';
@@ -12,10 +12,13 @@ export class EmailScheduler {
   constructor(
     private readonly prisma: PrismaService,
     private readonly emailQueue: EmailQueue,
+    private readonly logger = new Logger(EmailScheduler.name),
   ) {}
 
+  // Example for Cron
   @Cron(CronExpression.EVERY_12_HOURS)
   async processPendingManualTriggers() {
+    this.logger.debug('Called every 12 hours');
     const emails = await this.prisma.email_queue.findMany({
       where: {
         type: MANUAL_TRIGGER,
@@ -39,5 +42,17 @@ export class EmailScheduler {
         }),
       ),
     );
+  }
+
+  // Example for Interval
+  @Interval(10000)
+  handleInterval() {
+    this.logger.debug('Called every 10 seconds');
+  }
+
+  // Example for Timeout
+  @Timeout(5000)
+  handleTimeout() {
+    this.logger.debug('Called once after 5 seconds');
   }
 }
