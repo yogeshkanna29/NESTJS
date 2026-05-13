@@ -1,3 +1,69 @@
+# Queue
+
+[Queue-based load leveling Pattern - System Design]('https://www.geeksforgeeks.org/system-design/queue-based-load-leveling-pattern-system-design/#what-is-queuebased-load-leveling')
+
+Key Components of Queue-Based Load Leveling
+
+1. Producers (Request Generators)
+2. Queue (Buffer)
+3. Consumers (Request Processors)
+4. Load balancer
+5. Monitoring and control mechanism
+
+How Queue-Based Load Leveling Works?
+
+* Step 1: Task Generation
+* Step 2: Queue as a Buffer
+* Step 3: Task Prioritization
+* Step 4: Task Processing by Consumers
+* Step 5: Dynamic Scalability
+* Step 6: Monitoring and Feedback
+
+Benefits of Queue-Based Load Leveling
+
+* Improved System Stability
+* Efficient Resource Utilization
+* Smooth Handling of Traffic Spikes
+* Increased Scalability
+* Decoupling of Services
+
+Challenges of Queue-Based Load Leveling
+
+* Increased Latency
+* Queue Overload
+* Handling Large Traffic
+* Task Prioritization and Starvation
+* Complex Error Handling
+
+Real-World Examples of Queue-based load leveling Pattern
+
+1. Amazon Web Services (AWS) - SQS (Simple Queue Service)
+2. Netflix - Video Streaming and Transcoding
+3. Uber - Ride Matching and Dispatching
+
+Use Cases of Queue-based load leveling Pattern
+
+* Handling Traffic Spikes in Web Applications
+* Batch Processing
+* Email Campaign Management
+* Microservices Communication
+* Real-Time Data Processing
+
+Best Practices for Implementing Queue-Based Load Leveling
+
+* Choose the appropriate message queue
+> Popular message queue services include Amazon SQS, RabbitMQ, Kafka, and Azure Queue Storage.
+
+* Asynchronous processing
+* Persistence
+* Redundancy
+* Processing time
+* Rate limiting
+* Message timeouts
+
+
+# Nest JS brief doc
+
 # 1. Queues
 
 [Refer]('https://docs.nestjs.com/techniques/queues#queues)
@@ -6,17 +72,19 @@
 - deal with common application scaling and performance challenges
 
 Smooth out processing peaks.
+
 1. queue -> worker processes
 
 Break up monolithic tasks that may otherwise block the Node.js event loop.
+
 2. freeing up user-facing processes to remain responsive.
 
 Provide a reliable communication channel across various services.
+
 3. When Queue producers or consumers fail, their state is preserved and task handling can restart automatically when nodes are restarted.
 
 * Nest provides the @nestjs/bullmq package for BullMQ integration and @nestjs/bull package for Bull integration.
 * Both BullMQ and Bull use Redis to persist job data
-
 ---
 
 # 2. BullMQ installation
@@ -257,5 +325,185 @@ Hint
 
 # 8. Event listeners
 
+- BullMQ generates a set of useful events when queue and/or job state changes occur. These events can be subscribed to at the Worker level using the @OnWorkerEvent(event) decorator, or at the Queue level with a dedicated listener class and the @OnQueueEvent(event) decorator.
 
+```js
+
+import { Processor, Process, OnWorkerEvent } from '@nestjs/bullmq';
+import { Job } from 'bullmq';
+
+@Processor('audio')
+export class AudioConsumer {
+  @OnWorkerEvent('active')
+  onActive(job: Job) {
+    console.log(
+      `Processing job ${job.id} of type ${job.name} with data ${job.data}...`,
+    );
+  }
+
+  // ...
+}
+```
+
+- QueueEvent listeners must use the @QueueEventsListener(queue) decorator and extend the QueueEventsHost class provided by @nestjs/bullmq.
+
+```js
+
+import {
+  QueueEventsHost,
+  QueueEventsListener,
+  OnQueueEvent,
+} from '@nestjs/bullmq';
+
+@QueueEventsListener('audio')
+export class AudioEventsListener extends QueueEventsHost {
+  @OnQueueEvent('active')
+  onActive(job: { jobId: string; prev?: string }) {
+    console.log(`Processing job ${job.jobId}...`);
+  }
+
+  // ...
+}
+```
+
+Hint
+> QueueEvent Listeners must be registered as providers so the @nestjs/bullmq package can pick them up.
+
+# 9. Queue management
+
+- Queues have an API that allows you to perform management functions like pausing and resuming, retrieving the count of jobs in various states, and several more. You can find the full queue API here. Invoke any of these methods directly on the Queue object, as shown below with the pause/resume examples.
+
+```js
+await audioQueue.pause();
+```
+
+```js
+await audioQueue.resume();
+```
+
+# 10. Separate processes
+
+- Job handlers can also be run in a separate (forked) process (source). This has several advantages:
+
+1. The process is sandboxed so if it crashes it does not affect the worker.
+2. You can run blocking code without affecting the queue (jobs will not stall).
+3. Much better utilization of multi-core CPUs.
+4. Less connections to redis.
+
+```js
+
+import { Module } from '@nestjs/common';
+import { BullModule } from '@nestjs/bullmq';
+import { join } from 'node:path';
+
+@Module({
+  imports: [
+    BullModule.registerQueue({
+      name: 'audio',
+      processors: [join(__dirname, 'processor.js')],
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+# 11. Async configuration
+
+- You may want to pass bullmq options asynchronously instead of statically. In this case, use the forRootAsync() method which provides several ways to deal with async configuration. Likewise, if you want to pass queue options asynchronously, use the registerQueueAsync() method.
+
+```js
+
+BullModule.forRootAsync({
+  useFactory: () => ({
+    connection: {
+      host: 'localhost',
+      port: 6379,
+    },
+  }),
+});
+```
+
+Our factory behaves like any other asynchronous provider 
+
+```js
+
+BullModule.forRootAsync({
+  imports: [ConfigModule],
+  useFactory: async (configService: ConfigService) => ({
+    connection: {
+      host: configService.get('QUEUE_HOST'),
+      port: configService.get('QUEUE_PORT'),
+    },
+  }),
+  inject: [ConfigService],
+});
+```
+
+Alternatively, you can use the useClass syntax:
+
+```js
+
+BullModule.forRootAsync({
+  useClass: BullConfigService,
+});
+```
+
+The construction above will instantiate BullConfigService inside BullModule and use it to provide an options object by calling createSharedConfiguration().
+
+```js
+
+@Injectable()
+class BullConfigService implements SharedBullConfigurationFactory {
+  createSharedConfiguration(): BullModuleOptions {
+    return {
+      connection: {
+        host: 'localhost',
+        port: 6379,
+      },
+    };
+  }
+}
+```
+
+In order to prevent the creation of BullConfigService inside BullModule and use a provider imported from a different module, you can use the useExisting syntax.
+
+```js
+
+BullModule.forRootAsync({
+  imports: [ConfigModule],
+  useExisting: ConfigService,
+});
+```
+
+# 12. Manual registration
+
+- By default, BullModule automatically registers BullMQ components (queues, processors, and event listener services) in the onModuleInit lifecycle function. However, in some cases, this behavior may not be ideal. To prevent automatic registration, enable manualRegistration in BullModule like this:
+
+```js
+
+BullModule.forRoot({
+  extraOptions: {
+    manualRegistration: true,
+  },
+});
+```
+
+To register these components manually, inject BullRegistrar and call the register function, ideally within OnModuleInit or OnApplicationBootstrap.
+
+```bash
+
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { BullRegistrar } from '@nestjs/bullmq';
+
+@Injectable()
+export class AudioService implements OnModuleInit {
+  constructor(private bullRegistrar: BullRegistrar) {}
+
+  onModuleInit() {
+    if (yourConditionHere) {
+      this.bullRegistrar.register();
+    }
+  }
+}
+```
 
