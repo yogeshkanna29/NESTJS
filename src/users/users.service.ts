@@ -1,0 +1,134 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma.service.js';
+import { User, Prisma } from '../generated/prisma/client.js';
+import { CreateUserDto } from './dto/create-user.dto.js';
+import { UpdateUserDto } from './dto/update-user.dto.js';
+import type { FindUsersParams } from './types/user.types.js';
+
+@Injectable()
+export class UsersService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findOne(id: number): Promise<User> {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    return user;
+  }
+
+  async findAll(params: FindUsersParams = {}): Promise<User[]> {
+    const { skip, take, cursor, where, orderBy } = params;
+
+    return this.prisma.user.findMany({
+      skip,
+      take,
+      cursor,
+      where,
+      orderBy,
+    });
+  }
+
+  async create(createUserDto: CreateUserDto): Promise<User> {
+    const email = this.validateEmail(createUserDto.email);
+    const name = this.validateName(createUserDto.name);
+
+    try {
+      const createdUser: User = await this.prisma.user.create({
+        data: {
+          name,
+          email,
+        },
+      });
+
+      return createdUser;
+    } catch (error: unknown) {
+      return this.handlePrismaError(error);
+    }
+  }
+
+  async update(id: number, updateUserDto: UpdateUserDto): Promise<User> {
+    const data: Prisma.UserUpdateInput = {};
+
+    if (updateUserDto.email !== undefined) {
+      data.email = this.validateEmail(updateUserDto.email);
+    }
+
+    if (updateUserDto.name !== undefined) {
+      data.name = this.validateName(updateUserDto.name);
+    }
+
+    if (Object.keys(data).length === 0) {
+      throw new BadRequestException('At least one field is required');
+    }
+
+    try {
+      const updatedUser: User = await this.prisma.user.update({
+        where: { id },
+        data,
+      });
+
+      return updatedUser;
+    } catch (error: unknown) {
+      return this.handlePrismaError(error);
+    }
+  }
+
+  async remove(id: number): Promise<User> {
+    try {
+      const deletedUser: User = await this.prisma.user.delete({
+        where: { id },
+      });
+
+      return deletedUser;
+    } catch (error: unknown) {
+      return this.handlePrismaError(error);
+    }
+  }
+
+  private validateName(name: string): string {
+    if (typeof name !== 'string' || name.trim().length === 0) {
+      throw new BadRequestException('Name is required');
+    }
+
+    return name.trim();
+  }
+
+  private validateEmail(email: string): string {
+    if (typeof email !== 'string' || email.trim().length === 0) {
+      throw new BadRequestException('Email is required');
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(normalizedEmail)) {
+      throw new BadRequestException('Email must be a valid email address');
+    }
+
+    return normalizedEmail;
+  }
+
+  private handlePrismaError(error: unknown): never {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2002') {
+        throw new ConflictException('Email already exists');
+      }
+
+      if (error.code === 'P2025') {
+        throw new NotFoundException('User not found');
+      }
+    }
+
+    throw error;
+  }
+}
