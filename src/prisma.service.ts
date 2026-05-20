@@ -13,6 +13,9 @@ const TypedPrismaClient = PrismaClient as unknown as new (
 
 @Injectable()
 export class PrismaService extends TypedPrismaClient {
+  declare readonly post: Prisma.PostDelegate;
+  declare readonly user: Prisma.UserDelegate;
+
   constructor() {
     if (!process.env.DATABASE_URL) {
       throw new Error('DATABASE_URL is not set');

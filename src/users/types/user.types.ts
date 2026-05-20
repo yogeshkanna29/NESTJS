@@ -7,10 +7,12 @@ export type CreateUserInput = {
 
 export type UpdateUserInput = Partial<CreateUserInput>;
 
-export type FindUsersParams = {
-  skip?: number;
-  take?: number;
-  cursor?: Prisma.UserWhereUniqueInput;
-  where?: Prisma.UserWhereInput;
-  orderBy?: Prisma.UserOrderByWithRelationInput;
-};
+export type FindUserArgs = Prisma.UserFindUniqueArgs;
+
+export type FindUsersArgs = Prisma.UserFindManyArgs;
+
+export type CreateUserArgs = Prisma.UserCreateArgs;
+
+export type UpdateUserArgs = Prisma.UserUpdateArgs;
+
+export type DeleteUserArgs = Prisma.UserDeleteArgs;

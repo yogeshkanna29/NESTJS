@@ -11,6 +11,8 @@ import { UsersService } from './users/users.service.js';
 import { CreatePostDto } from './posts/dto/create-post.dto.js';
 import { PostsService } from './posts/posts.service.js';
 import { Post as PostModel } from './generated/prisma/client.js';
+import { CreateUserDto } from './users/dto/create-user.dto.js';
+import { UserModel } from './generated/prisma/models.js';
 
 @Controller()
 export class AppController {
@@ -54,10 +56,10 @@ export class AppController {
     return this.postsService.create(postData);
   }
 
-  // @Post('user')
-  // async signupUser(@Body() userData: CreateUserDto): Promise<UserModel> {
-  //   return this.usersService.create(userData);
-  // }
+  @Post('user')
+  async signupUser(@Body() userData: CreateUserDto): Promise<UserModel> {
+    return this.usersService.create(userData);
+  }
 
   @Put('publish/:id')
   async publishPost(@Param('id') id: string): Promise<PostModel> {

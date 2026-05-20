@@ -8,16 +8,20 @@ import { PrismaService } from '../prisma.service.js';
 import { User, Prisma } from '../generated/prisma/client.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
-import type { FindUsersParams } from './types/user.types.js';
+import type {
+  CreateUserArgs,
+  DeleteUserArgs,
+  FindUserArgs,
+  FindUsersArgs,
+  UpdateUserArgs,
+} from './types/user.types.js';
 
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findOne(id: number): Promise<User> {
-    const user = await this.prisma.user.findUnique({
-      where: { id },
-    });
+  async findOne(args: FindUserArgs): Promise<User> {
+    const user = await this.prisma.user.findUnique(args);
 
     if (!user) {
       throw new NotFoundException('User not found');
@@ -26,29 +30,22 @@ export class UsersService {
     return user;
   }
 
-  async findAll(params: FindUsersParams = {}): Promise<User[]> {
-    const { skip, take, cursor, where, orderBy } = params;
-
-    return this.prisma.user.findMany({
-      skip,
-      take,
-      cursor,
-      where,
-      orderBy,
-    });
+  async findAll(args: FindUsersArgs = {}): Promise<User[]> {
+    return this.prisma.user.findMany(args);
   }
 
   async create(createUserDto: CreateUserDto): Promise<User> {
     const email = this.validateEmail(createUserDto.email);
     const name = this.validateName(createUserDto.name);
+    const args: CreateUserArgs = {
+      data: {
+        name,
+        email,
+      },
+    };
 
     try {
-      const createdUser: User = await this.prisma.user.create({
-        data: {
-          name,
-          email,
-        },
-      });
+      const createdUser: User = await this.prisma.user.create(args);
 
       return createdUser;
     } catch (error: unknown) {
@@ -71,11 +68,13 @@ export class UsersService {
       throw new BadRequestException('At least one field is required');
     }
 
+    const args: UpdateUserArgs = {
+      where: { id },
+      data,
+    };
+
     try {
-      const updatedUser: User = await this.prisma.user.update({
-        where: { id },
-        data,
-      });
+      const updatedUser: User = await this.prisma.user.update(args);
 
       return updatedUser;
     } catch (error: unknown) {
@@ -84,10 +83,12 @@ export class UsersService {
   }
 
   async remove(id: number): Promise<User> {
+    const args: DeleteUserArgs = {
+      where: { id },
+    };
+
     try {
-      const deletedUser: User = await this.prisma.user.delete({
-        where: { id },
-      });
+      const deletedUser: User = await this.prisma.user.delete(args);
 
       return deletedUser;
     } catch (error: unknown) {

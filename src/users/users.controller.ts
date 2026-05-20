@@ -34,7 +34,7 @@ export class UsersController {
   @Get(':id')
   @ApiOkResponse({ description: 'User returned' })
   findOne(@Param('id', ParseIntPipe) id: number): Promise<User> {
-    return this.usersService.findOne(id);
+    return this.usersService.findOne({ where: { id } });
   }
 
   @Patch(':id')
