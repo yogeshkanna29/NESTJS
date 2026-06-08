@@ -64,6 +64,11 @@ export class PostgresService implements OnModuleInit {
       return false;
     }
 
+    // if (!formMeta.length) {
+    //   console.log(`No form meta details found for ${tableName}`);
+    //   return false;
+    // }
+
     const exists = await this.tableExists(tableName);
 
     if (exists) {
@@ -140,4 +145,88 @@ export class PostgresService implements OnModuleInit {
 
     return result.rows.map((row) => row.table_name);
   }
+
+  // fieldTypes = [
+  //   { name: 'Single Line', id: 1 },
+  //   { name: 'Multi Line', id: 2 },
+  //   { name: 'Email', id: 3 },
+  //   { name: 'Rich Text', id: 4 },
+  //   { name: 'Number', id: 5 },
+  //   { name: 'Decimal', id: 6 },
+  //   { name: 'Percent', id: 7 },
+  //   { name: 'Currency', id: 8 },
+  //   { name: 'Auto Number', id: 9 },
+  //   { name: 'Date', id: 10 },
+  //   { name: 'Date-time', id: 11 },
+  //   { name: 'Drop Down', id: 12 },
+  //   { name: 'Radio', id: 13 },
+  //   { name: 'Multi Select', id: 14 },
+  //   { name: 'Checkbox', id: 15 },
+  //   { name: 'Lookup', id: [12, 13, 14, 15] },
+  //   { name: 'Decision Box', id: 16 },
+  //   { name: 'URL', id: 17 },
+  //   { name: 'Image', id: 18 },
+  //   { name: 'File Upload', id: 19 },
+  //   { name: 'Formula', id: 20 },
+  //   { name: 'Subform', id: 21 },
+  //   { name: 'Zoho CRM', id: 22 },
+  //   { name: 'Zoho CRM Link', id: 23 },
+  //   { name: 'Add Notes', id: 24 },
+  //   { name: 'Signature', id: 25 },
+  //   { name: 'Users', id: 26 },
+  //   { name: 'Phone', id: 27 },
+  //   { name: 'Name', id: 29 },
+  //   { name: 'Address', id: 30 },
+  //   { name: 'Integration', id: 31 },
+  //   { name: 'Audio', id: 32 },
+  //   { name: 'Video', id: 33 },
+  //   { name: 'Time', id: 34 },
+  //   { name: 'OCR', id: 35 },
+  //   { name: 'Object Detection', id: 36 },
+  //   { name: 'Keyword Extraction', id: 37 },
+  //   { name: 'Sentiment Analysis', id: 38 },
+  //   { name: 'Prediction', id: 39 },
+  // ];
+
+  // fieldTypesOnly = [
+  //   'Single Line',
+  //   'Multi Line',
+  //   'Email',
+  //   'Rich Text',
+  //   'Number',
+  //   'Decimal',
+  //   'Percent',
+  //   'Currency',
+  //   'Auto Number',
+  //   'Date',
+  //   'Date-time',
+  //   'Drop Down',
+  //   'Radio',
+  //   'Multi Select',
+  //   'Checkbox',
+  //   'Lookup',
+  //   'Decision Box',
+  //   'URL',
+  //   'Image',
+  //   'File Upload',
+  //   'Formula',
+  //   'Subform',
+  //   'Zoho CRM',
+  //   'Zoho CRM Link',
+  //   'Add Notes',
+  //   'Signature',
+  //   'Users',
+  //   'Phone',
+  //   'Name',
+  //   'Address',
+  //   'Integration',
+  //   'Audio',
+  //   'Video',
+  //   'Time',
+  //   'OCR',
+  //   'Object Detection',
+  //   'Keyword Extraction',
+  //   'Sentiment Analysis',
+  //   'Prediction',
+  // ];
 }

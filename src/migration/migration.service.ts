@@ -12,7 +12,7 @@ export class MigrationService {
   async migrateUsers() {
     const data = await this.zohoApi.getReportData('All_Employee_Databases');
 
-    console.log(`${data.data.length} users fetched`);
+    console.log(`${data.length} users fetched`);
 
     return data;
   }
@@ -20,9 +20,9 @@ export class MigrationService {
   async migrateReport(reportName: string) {
     const data = await this.zohoApi.getReportData(reportName);
     console.log(
-      `${data.data.length} ${reportName} table records fetched successfully`,
+      `${data.length} ${reportName} table records fetched successfully`,
     );
-    return data.data;
+    return data;
   }
 
   async dropAllTables(): Promise<void> {
@@ -30,32 +30,76 @@ export class MigrationService {
   }
 
   async migrateReportDetails() {
-    const createdTables: string[] = [];
-    const existingTables: string[] = [];
+    try {
+      const createdTables: string[] = [];
+      const existingTables: string[] = [];
+      const reportsNotFound: string[] = [];
+      const reportsAndRRecordsCounts: {
+        reportName: string;
+        recordCount: number;
+      }[] = [];
 
-    const data = await this.zohoApi.getReportDetails();
+      const data = await this.zohoApi.getReportDetails();
 
-    for (const report of data.reports) {
-      const tableName = report.link_name
-        .toLowerCase()
-        .replace(/[^a-z0-9_]/g, '_'); // Space to single underscore
+      for (const report of data.reports) {
+        const tableName = report.link_name
+          .toLowerCase()
+          .replace(/[^a-z0-9_]/g, '_');
 
-      const reportData = await this.zohoApi.getReportData(report.link_name);
+        if (report.type === 1) {
+          const reportData = await this.zohoApi.getReportData(report.link_name);
 
-      await this.postgresService.createTableFromData(
-        tableName,
-        reportData.data,
-      );
+          const normalizedData = reportData.map(
+            (record: Record<string, unknown>) => {
+              const transformed: Record<string, unknown> = {};
 
-      await this.postgresService.insertRecords(tableName, reportData.data);
+              for (const [key, value] of Object.entries(record)) {
+                const normalizedKey = key.replace(/\./g, '_');
 
-      console.log(`Migrated ${reportData.data.length} records to ${tableName}`);
+                if (normalizedKey in transformed) {
+                  console.warn(
+                    `Collision detected in ${report.link_name}: "${key}" -> "${normalizedKey}"`,
+                  );
+                  continue; // keep first value
+                }
+
+                transformed[normalizedKey] = value;
+              }
+
+              return transformed;
+            },
+          );
+
+          await this.postgresService.createTableFromData(
+            tableName,
+            normalizedData,
+          );
+
+          await this.postgresService.insertRecords(tableName, normalizedData);
+
+          console.log(
+            `Migrated ${normalizedData.length} records to ${tableName}`,
+          );
+
+          reportsAndRRecordsCounts.push({
+            reportName: report.link_name,
+            recordCount: normalizedData.length,
+          });
+        } else {
+          reportsNotFound.push(report.link_name);
+        }
+      }
+
+      return {
+        totalReports: data.reports.length,
+        createdTables,
+        existingTables,
+        reportsNotFound,
+        reportsAndRRecordsCounts,
+      };
+    } catch (error) {
+      console.error('Error migrating report details:', error);
+      throw error;
     }
-
-    return {
-      totalReports: data.reports.length,
-      createdTables,
-      existingTables,
-    };
   }
 }
