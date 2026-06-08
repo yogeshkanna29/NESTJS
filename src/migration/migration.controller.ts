@@ -1,7 +1,5 @@
 import { Controller, Get, Param } from '@nestjs/common';
-
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-
 import { MigrationService } from './migration.service';
 
 @ApiTags('Migration')
@@ -12,12 +10,29 @@ export class MigrationController {
   @Get('health')
   @ApiOperation({
     summary: 'Application Health Check',
+    description: 'Returns the health status of the application',
   })
   health() {
     return {
       status: 'UP',
       timestamp: new Date(),
     };
+  }
+
+  @Get('reports')
+  @ApiOperation({
+    summary: 'Get All Reports',
+  })
+  async getReportDetails() {
+    return this.migrationService.migrateReportDetails();
+  }
+
+  @Get('drop-tables')
+  @ApiOperation({
+    summary: 'Drop All Tables',
+  })
+  async dropAllTables() {
+    return this.migrationService.dropAllTables();
   }
 
   @Get('users')

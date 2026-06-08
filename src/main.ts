@@ -10,14 +10,12 @@ async function bootstrap() {
     .setTitle('Zoho Migration API')
     .setDescription('Zoho Creator to PostgreSQL Migration Service')
     .setVersion('1.0')
+    .addTag('migration')
     .build();
 
-  const document = SwaggerModule.createDocument(app, config);
-
-  SwaggerModule.setup('swagger', app, document);
-
+  const documentFactory = SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup('swagger', app, documentFactory);
   await app.listen(3000);
-
   console.log('Swagger : http://localhost:3000/swagger');
 }
 

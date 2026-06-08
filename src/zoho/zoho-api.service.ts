@@ -20,4 +20,30 @@ export class ZohoApiService {
 
     return response.data;
   }
+
+  async getReportDetails() {
+    const response = await axios.get(
+      `https://creator.zoho.in/api/v2/${process.env.ZOHO_OWNER_NAME}/${process.env.ZOHO_APP_NAME}/reports`,
+      {
+        headers: {
+          Authorization: `Zoho-oauthtoken ${this.auth.getToken()}`,
+        },
+      },
+    );
+
+    return response.data;
+  }
+
+  async getReportMetaDetails(formName: string) {
+    const response = await axios.get(
+      `https://creator.zoho.in/api/v2/${process.env.ZOHO_OWNER_NAME}/${process.env.ZOHO_APP_NAME}/form/${formName}/fields`,
+      {
+        headers: {
+          Authorization: `Zoho-oauthtoken ${this.auth.getToken()}`,
+        },
+      },
+    );
+
+    return response.data;
+  }
 }
