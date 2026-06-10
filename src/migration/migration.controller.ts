@@ -23,7 +23,7 @@ export class MigrationController {
   @ApiOperation({
     summary: 'Get All Reports',
   })
-  async getReportDetails() {
+  async getAllReportDetails() {
     return this.migrationService.migrateReportDetails();
   }
 

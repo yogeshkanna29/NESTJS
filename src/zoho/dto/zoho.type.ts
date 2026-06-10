@@ -1,5 +1,9 @@
+export interface ZohoAccessTokenResponse {
+  access_token: string;
+}
 export interface ZohoReportResponse {
   data: Record<string, unknown>[];
+  record_cursor?: string;
 }
 
 export interface ZohoReportsResponse {
@@ -14,4 +18,9 @@ export interface ZohoReportsInResponse {
 
 export interface ZohoFormResponse {
   data: Record<string, unknown>[];
+}
+
+export interface ZohoRecord {
+  ID?: string;
+  [key: string]: unknown;
 }

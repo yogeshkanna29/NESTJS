@@ -39,7 +39,7 @@ export class MigrationService {
         recordCount: number;
       }[] = [];
 
-      const data = await this.zohoApi.getReportDetails();
+      const data = await this.zohoApi.getAllReportDetails();
 
       for (const report of data.reports) {
         const tableName = report.link_name

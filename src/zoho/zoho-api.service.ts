@@ -6,14 +6,25 @@ import {
   ZohoReportResponse,
   ZohoReportsResponse,
 } from './dto/zoho.type';
+import { ZohoUrlType } from './zoho.contants';
 
 @Injectable()
 export class ZohoApiService {
   constructor(private readonly auth: ZohoAuthService) {}
 
+  /**
+   * Fetches report data from Zoho Creator.
+   *
+   * @param reportName - The link name of the report.
+   * @param maxRecords - Maximum number of records to fetch.
+   * @param criteria - ID should be greater than the lastId
+   * @returns Array of report records.
+   */
+
   async getReportData(reportName: string) {
     const allRecords: Record<string, unknown>[] = [];
-    let lastId: string | null = null;
+    let lastAddedTime: string | null = null;
+
     const batchSize = 200;
 
     while (true) {
@@ -21,12 +32,12 @@ export class ZohoApiService {
         max_records: batchSize,
       };
 
-      if (lastId) {
-        params.criteria = `(ID > ${lastId})`;
+      if (lastAddedTime) {
+        params.criteria = `(Added_Time > '${lastAddedTime}')`;
       }
 
       const response = await axios.get<ZohoReportResponse>(
-        `https://www.zohoapis.in/creator/v2.1/data/${process.env.ZOHO_OWNER_NAME}/${process.env.ZOHO_APP_NAME}/report/${reportName}`,
+        `${process.env.ZOHO_CREATOR_URL}/${ZohoUrlType.DATA}/${process.env.ZOHO_OWNER_NAME}/${process.env.ZOHO_APP_NAME}/report/${reportName}`,
         {
           params,
           headers: {
@@ -39,12 +50,12 @@ export class ZohoApiService {
       const records = response.data.data ?? [];
 
       console.log(
-        `Fetched ${records?.length} records. Total: ${
-          allRecords.length + records?.length
+        `Fetched ${records.length} records. Total: ${
+          allRecords.length + records.length
         }`,
       );
 
-      if (records?.length === 0) {
+      if (records.length === 0) {
         break;
       }
 
@@ -54,18 +65,28 @@ export class ZohoApiService {
         break;
       }
 
-      lastId = String(records[records.length - 1].ID);
+      const lastRecord = records[records.length - 1];
 
-      // Small delay to avoid hitting API limits
+      lastAddedTime = String(lastRecord.Added_Time);
+
+      console.log('Next Added_Time:', lastAddedTime);
+
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
 
     return allRecords;
   }
 
-  async getReportDetails() {
+  /**
+   * Fetches all reports data from Zoho Creator.
+   *
+   * @param -.
+   * @returns Array of all Zoho reports.
+   */
+
+  async getAllReportDetails() {
     const response = await axios.get<ZohoReportsResponse>(
-      `https://www.zohoapis.in/creator/v2.1/meta/${process.env.ZOHO_OWNER_NAME}/${process.env.ZOHO_APP_NAME}/reports`,
+      `${process.env.ZOHO_CREATOR_URL}/${ZohoUrlType.META}/${process.env.ZOHO_OWNER_NAME}/${process.env.ZOHO_APP_NAME}/reports`,
       {
         headers: {
           Authorization: `Zoho-oauthtoken ${this.auth.getToken()}`,
@@ -77,9 +98,16 @@ export class ZohoApiService {
     return response.data;
   }
 
+  /**
+   * Fetches form meta data from Zoho Creator.
+   *
+   * @param formName - The link of the form.
+   * @returns Array of form meta data's.
+   */
+
   async getFormMetaDetails(formName: string) {
     const response = await axios.get<ZohoFormResponse>(
-      `https://www.zohoapis.in/creator/v2.1/meta/${process.env.ZOHO_OWNER_NAME}/${process.env.ZOHO_APP_NAME}/form/${formName}/fields`,
+      `${process.env.ZOHO_CREATOR_URL}/${ZohoUrlType.META}}/${process.env.ZOHO_OWNER_NAME}/${process.env.ZOHO_APP_NAME}/form/${formName}/fields`,
       {
         headers: {
           Authorization: `Zoho-oauthtoken ${this.auth.getToken()}`,

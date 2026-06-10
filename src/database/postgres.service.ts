@@ -1,5 +1,10 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { Client } from 'pg';
+import {
+  TableDropAll,
+  TableExistsRow,
+  TableGetAllRow,
+} from './dto/postgres.type';
 
 @Injectable()
 export class PostgresService implements OnModuleInit {
@@ -23,7 +28,7 @@ export class PostgresService implements OnModuleInit {
   }
 
   async tableExists(tableName: string): Promise<boolean> {
-    const result = await this.client.query(
+    const result = await this.client.query<TableExistsRow>(
       `
       SELECT EXISTS (
         SELECT 1
@@ -118,7 +123,7 @@ export class PostgresService implements OnModuleInit {
   }
 
   async dropAllTables(): Promise<void> {
-    const result = await this.client.query(`
+    const result = await this.client.query<TableDropAll>(`
     SELECT tablename
     FROM pg_tables
     WHERE schemaname = 'public'
@@ -136,7 +141,7 @@ export class PostgresService implements OnModuleInit {
   }
 
   async getAllTables(): Promise<string[]> {
-    const result = await this.client.query(`
+    const result = await this.client.query<TableGetAllRow>(`
       SELECT table_name
       FROM information_schema.tables
       WHERE table_schema = 'public'
