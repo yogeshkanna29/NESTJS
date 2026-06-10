@@ -57,9 +57,9 @@ export class MigrationService {
                 const normalizedKey = key.replace(/\./g, '_');
 
                 if (normalizedKey in transformed) {
-                  console.warn(
-                    `Collision detected in ${report.link_name}: "${key}" -> "${normalizedKey}"`,
-                  );
+                  // console.warn(
+                  //   `Collision detected in ${report.link_name}: "${key}" -> "${normalizedKey}"`,
+                  // );
                   continue; // keep first value
                 }
 

@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import axios from 'axios';
+import axios, { AxiosResponse } from 'axios';
 import { ZohoAuthService } from './zoho-auth.service';
 import {
   ZohoFormResponse,
+  ZohoRecord,
   ZohoReportResponse,
   ZohoReportsResponse,
 } from './dto/zoho.type';
@@ -21,33 +22,31 @@ export class ZohoApiService {
    * @returns Array of report records.
    */
 
-  async getReportData(reportName: string) {
-    const allRecords: Record<string, unknown>[] = [];
-    let lastAddedTime: string | null = null;
+  async getReportData(reportName: string): Promise<ZohoRecord[]> {
+    const allRecords: ZohoRecord[] = [];
+    let recordCursor: string | null = null;
 
-    const batchSize = 200;
+    const url = `${process.env.ZOHO_CREATOR_URL}/${ZohoUrlType.DATA}/${process.env.ZOHO_OWNER_NAME}/${process.env.ZOHO_APP_NAME}/report/${reportName}`;
 
     while (true) {
-      const params: Record<string, string | number> = {
-        max_records: batchSize,
+      const headers: Record<string, string> = {
+        Authorization: `Zoho-oauthtoken ${this.auth.getToken()}`,
+        Accept: 'application/json',
       };
 
-      if (lastAddedTime) {
-        params.criteria = `(Added_Time > '${lastAddedTime}')`;
+      if (recordCursor) {
+        headers['record_cursor'] = recordCursor;
       }
 
-      const response = await axios.get<ZohoReportResponse>(
-        `${process.env.ZOHO_CREATOR_URL}/${ZohoUrlType.DATA}/${process.env.ZOHO_OWNER_NAME}/${process.env.ZOHO_APP_NAME}/report/${reportName}`,
-        {
-          params,
-          headers: {
-            Authorization: `Zoho-oauthtoken ${this.auth.getToken()}`,
-            Accept: 'application/json',
+      const response: AxiosResponse<ZohoReportResponse> =
+        await axios.get<ZohoReportResponse>(url, {
+          params: {
+            max_records: 1000,
           },
-        },
-      );
+          headers,
+        });
 
-      const records = response.data.data ?? [];
+      const records: ZohoRecord[] = response.data?.data ?? [];
 
       console.log(
         `Fetched ${records.length} records. Total: ${
@@ -61,18 +60,27 @@ export class ZohoApiService {
 
       allRecords.push(...records);
 
-      if (records.length < batchSize) {
+      // Log once to verify exact header name
+      // console.log('Response Headers:', response.headers);
+
+      const nextCursor =
+        (response.headers['record_cursor'] as string | undefined) ??
+        (response.headers['record-cursor'] as string | undefined) ??
+        null;
+
+      if (!nextCursor) {
+        console.log('No more cursor found. Pagination complete.');
         break;
       }
 
-      const lastRecord = records[records.length - 1];
+      recordCursor = nextCursor;
 
-      lastAddedTime = String(lastRecord.Added_Time);
-
-      console.log('Next Added_Time:', lastAddedTime);
-
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await new Promise<void>((resolve) => setTimeout(resolve, 300));
     }
+
+    console.log(
+      `Completed fetching ${reportName}. Total records: ${allRecords.length}`,
+    );
 
     return allRecords;
   }
