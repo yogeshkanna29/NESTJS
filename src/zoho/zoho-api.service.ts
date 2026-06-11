@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import axios, { AxiosResponse } from 'axios';
 import { ZohoAuthService } from './zoho-auth.service';
 import {
-  ZohoFormResponse,
+  ZohoMetaFormData,
   ZohoRecord,
   ZohoReportResponse,
   ZohoReportsResponse,
@@ -22,7 +22,7 @@ export class ZohoApiService {
    * @returns Array of report records.
    */
 
-  async getReportData(reportName: string): Promise<ZohoRecord[]> {
+  async getReportDataWithMaxLimit(reportName: string): Promise<ZohoRecord[]> {
     const allRecords: ZohoRecord[] = [];
     let recordCursor: string | null = null;
 
@@ -59,9 +59,6 @@ export class ZohoApiService {
       }
 
       allRecords.push(...records);
-
-      // Log once to verify exact header name
-      // console.log('Response Headers:', response.headers);
 
       const nextCursor =
         (response.headers['record_cursor'] as string | undefined) ??
@@ -114,8 +111,8 @@ export class ZohoApiService {
    */
 
   async getFormMetaDetails(formName: string) {
-    const response = await axios.get<ZohoFormResponse>(
-      `${process.env.ZOHO_CREATOR_URL}/${ZohoUrlType.META}}/${process.env.ZOHO_OWNER_NAME}/${process.env.ZOHO_APP_NAME}/form/${formName}/fields`,
+    const response = await axios.get<ZohoMetaFormData>(
+      `${process.env.ZOHO_CREATOR_URL}/${ZohoUrlType.META}/${process.env.ZOHO_OWNER_NAME}/${process.env.ZOHO_APP_NAME}/form/${formName}/fields`,
       {
         headers: {
           Authorization: `Zoho-oauthtoken ${this.auth.getToken()}`,

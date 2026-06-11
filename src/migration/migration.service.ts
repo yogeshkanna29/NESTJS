@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ZohoApiService } from '../zoho/zoho-api.service';
 import { PostgresService } from 'src/database/postgres.service';
+import { ReportFormMapping } from 'src/zoho/zoho.contants';
+import { MetaResponses } from './dto/migration.type';
+import { ZohoMetaFormData } from 'src/zoho/dto/zoho.type';
 
 @Injectable()
 export class MigrationService {
@@ -10,7 +13,9 @@ export class MigrationService {
   ) {}
 
   async migrateUsers() {
-    const data = await this.zohoApi.getReportData('All_Employee_Databases');
+    const data = await this.zohoApi.getReportDataWithMaxLimit(
+      'All_Employee_Databases',
+    );
 
     console.log(`${data.length} users fetched`);
 
@@ -18,7 +23,7 @@ export class MigrationService {
   }
 
   async migrateReport(reportName: string) {
-    const data = await this.zohoApi.getReportData(reportName);
+    const data = await this.zohoApi.getReportDataWithMaxLimit(reportName);
     console.log(
       `${data.length} ${reportName} table records fetched successfully`,
     );
@@ -27,6 +32,10 @@ export class MigrationService {
 
   async dropAllTables(): Promise<void> {
     await this.postgresService.dropAllTables();
+  }
+
+  async dropTable(dbName: string): Promise<void> {
+    await this.postgresService.dropTable(dbName);
   }
 
   async migrateReportDetails() {
@@ -47,7 +56,14 @@ export class MigrationService {
           .replace(/[^a-z0-9_]/g, '_');
 
         if (report.type === 1) {
-          const reportData = await this.zohoApi.getReportData(report.link_name);
+          const reportData = await this.zohoApi.getReportDataWithMaxLimit(
+            report.link_name,
+          );
+
+          const formName: string = ReportFormMapping[report.link_name];
+          const metaData = await this.zohoApi.getFormMetaDetails(formName);
+
+          const allMetas = metaData.fields;
 
           const normalizedData = reportData.map(
             (record: Record<string, unknown>) => {
@@ -73,6 +89,7 @@ export class MigrationService {
           await this.postgresService.createTableFromData(
             tableName,
             normalizedData,
+            allMetas,
           );
 
           await this.postgresService.insertRecords(tableName, normalizedData);

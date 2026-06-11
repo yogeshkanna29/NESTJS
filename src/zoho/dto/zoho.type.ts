@@ -17,7 +17,21 @@ export interface ZohoReportsInResponse {
 }
 
 export interface ZohoFormResponse {
-  data: Record<string, unknown>[];
+  data: {
+    link_name: string;
+    [key: string]: any;
+  }[];
+}
+
+export interface ZohoFormField {
+  unique: boolean;
+  display_name: string;
+  link_name: string;
+  type: number;
+}
+
+export interface ZohoMetaFormData {
+  fields: ZohoFormField[];
 }
 export interface ZohoRecord {
   ID: string;

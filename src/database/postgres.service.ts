@@ -63,16 +63,17 @@ export class PostgresService implements OnModuleInit {
   async createTableFromData(
     tableName: string,
     records: Record<string, any>[],
+    allMetas: Record<string, any>[],
   ): Promise<boolean> {
     if (!records.length) {
       console.log(`No records found for ${tableName}`);
       return false;
     }
 
-    // if (!formMeta.length) {
-    //   console.log(`No form meta details found for ${tableName}`);
-    //   return false;
-    // }
+    if (!allMetas.length) {
+      console.log(`No form meta details found for ${tableName}`);
+      return false;
+    }
 
     const exists = await this.tableExists(tableName);
 
@@ -80,19 +81,85 @@ export class PostgresService implements OnModuleInit {
       return false;
     }
 
+    const zohoTypeMap: Record<number, string> = {
+      1: 'VARCHAR(255)', // Single Line
+      2: 'TEXT', // Multi Line
+      3: 'VARCHAR(255)', // Email
+      4: 'TEXT', // Rich Text
+      5: 'INTEGER', // Number
+      6: 'NUMERIC(18,6)', // Decimal
+      7: 'NUMERIC(5,2)', // Percent
+      8: 'NUMERIC(18,2)', // Currency
+      9: 'BIGSERIAL', // Auto Number
+      10: 'DATE', // Date
+      11: 'TIMESTAMP', // Date-time
+      12: 'VARCHAR(255)', // Dropdown / Lookup
+      13: 'VARCHAR(255)', // Radio
+      14: 'TEXT[]', // Multi Select
+      15: 'BOOLEAN', // Checkbox
+      16: 'BOOLEAN', // Decision Box
+      17: 'TEXT', // URL
+      18: 'TEXT', // Image
+      19: 'TEXT', // File Upload
+      20: 'TEXT', // Formula
+      21: 'JSONB', // Subform
+      22: 'JSONB', // Zoho CRM
+      23: 'TEXT', // Zoho CRM Link
+      24: 'TEXT', // Add Notes
+      25: 'TEXT', // Signature
+      26: 'INTEGER', // Users
+      27: 'VARCHAR(20)', // Phone
+      29: 'JSONB', // Name
+      30: 'JSONB', // Address
+      31: 'JSONB', // Integration
+      32: 'TEXT', // Audio
+      33: 'TEXT', // Video
+      34: 'TIME', // Time
+      35: 'JSONB', // OCR
+      36: 'JSONB', // Object Detection
+      37: 'JSONB', // Keyword Extraction
+      38: 'JSONB', // Sentiment Analysis
+      39: 'JSONB', // Prediction
+    };
+
     const sample = records[0];
 
     const columns = Object.keys(sample)
+      .filter((key) => {
+        // Skip 'id' or 'ID' as they will be replaced with auto-increment primary key
+        const normalized = key.toLowerCase().replace(/[^a-z0-9_]/g, '_');
+        return normalized !== 'id';
+      })
       .map((key) => {
         const columnName = key.toLowerCase().replace(/[^a-z0-9_]/g, '_');
 
-        return `"${columnName}" TEXT`;
+        // find metadata matching field
+        const meta = allMetas.find(
+          (item) => item.link_name?.toLowerCase() === key.toLowerCase(),
+        );
+
+        let postgresType = 'TEXT';
+        let constraints = '';
+
+        if (meta) {
+          postgresType = zohoTypeMap[meta.type] || 'TEXT';
+
+          // Add NOT NULL constraint if field is unique
+          if (meta.unique) {
+            constraints += ' NOT NULL';
+          }
+        }
+
+        return `"${columnName}" ${postgresType}${constraints}`;
       })
       .join(',\n');
 
     const query = `
     CREATE TABLE "${tableName}" (
-      ${columns}
+      id SERIAL PRIMARY KEY,
+      ${columns}${columns ? ',' : ''}
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
   `;
 
@@ -103,11 +170,65 @@ export class PostgresService implements OnModuleInit {
 
   async insertRecords(tableName: string, records: Record<string, any>[]) {
     for (const record of records) {
-      const columns = Object.keys(record).map(
-        (key) => `"${key.toLowerCase().replace(/[^a-z0-9_]/g, '_')}"`,
-      );
+      const columns = Object.keys(record)
+        .filter((key) => {
+          // Skip 'id' or 'ID' as it's auto-generated
+          const normalized = key.toLowerCase().replace(/[^a-z0-9_]/g, '_');
+          return normalized !== 'id';
+        })
+        .map((key) => `"${key.toLowerCase().replace(/[^a-z0-9_]/g, '_')}"`);
+      const values = Object.keys(record)
+        .filter((key) => {
+          const normalized = key.toLowerCase().replace(/[^a-z0-9_]/g, '_');
+          return normalized !== 'id';
+        })
+        .map((key) => {
+          const value = record[key];
 
-      const values = Object.values(record);
+          // empty values -> NULL
+          if (value === '' || value === undefined || value === null) {
+            return null;
+          }
+
+          // JS array -> PostgreSQL TEXT[]
+          if (Array.isArray(value)) {
+            return `{${value
+              .map((item) => {
+                if (item === null || item === undefined) return 'NULL';
+                return `"${String(item).replace(/"/g, '\\"')}"`;
+              })
+              .join(',')}}`;
+          }
+
+          // object -> JSONB
+          if (typeof value === 'object') {
+            return JSON.stringify(value);
+          }
+
+          // string values that look like booleans
+          if (typeof value === 'string') {
+            const lower = value.toLowerCase();
+            if (
+              lower === 'true' ||
+              lower === 'false' ||
+              lower === 'yes' ||
+              lower === 'no'
+            ) {
+              return lower === 'true' || lower === 'yes' ? true : false;
+            }
+          }
+
+          // numeric strings
+          if (
+            typeof value === 'string' &&
+            !isNaN(Number(value)) &&
+            value.trim() !== ''
+          ) {
+            return Number(value);
+          }
+
+          return value;
+        });
 
       const placeholders = values.map((_, i) => `$${i + 1}`);
 
@@ -138,6 +259,12 @@ export class PostgresService implements OnModuleInit {
     }
 
     console.log('All tables dropped successfully');
+  }
+
+  async dropTable(tableName: string): Promise<void> {
+    await this.client.query(`DROP TABLE IF EXISTS "${tableName}" CASCADE`);
+
+    console.log(`Dropped table: ${tableName}`);
   }
 
   async getAllTables(): Promise<string[]> {

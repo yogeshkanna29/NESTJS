@@ -27,6 +27,14 @@ export class MigrationController {
     return this.migrationService.migrateReportDetails();
   }
 
+  @Get('drop-table/:dbName')
+  @ApiOperation({
+    summary: 'Drop All Tables',
+  })
+  async dropTable(@Param('dbName') dbName: string) {
+    return this.migrationService.dropTable(dbName);
+  }
+
   @Get('drop-tables')
   @ApiOperation({
     summary: 'Drop All Tables',
